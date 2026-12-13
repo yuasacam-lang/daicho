@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#23201b">
-<title>牛舎ポケット台帳</title>
+<title>牛舎カルテ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -81,9 +81,28 @@ textarea{min-height:110px}
 .body span{display:block;font-size:12px;color:var(--mute)}.body b{font:800 18px/1.2 "M PLUS 1p",sans-serif}.body small{margin-left:4px;font-size:12px;color:var(--mute)}
 details.bd{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:4px 12px 10px}details.bd summary{cursor:pointer;padding:10px 0;font-weight:700}
 .body2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+
+/* 治療の経過（過去のカルテ） */
+details.ep{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:8px}
+details.ep>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;min-height:56px}
+details.ep>summary::-webkit-details-marker{display:none}
+details.ep .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--tag);color:var(--tagink);font:800 22px/34px "M PLUS 1p",sans-serif;text-align:center}
+details.ep .plus::before{content:"＋"}details.ep[open] .plus::before{content:"－"}details.ep[open] .plus{background:var(--head);color:#fff}
+details.ep .es{flex:1;font-size:14px;color:var(--mute);line-height:1.45}.ep .es b{color:var(--ink);font-size:15px}
+.ep .ok{color:#2f7d32;font-weight:700}.ep .ng{color:var(--acc);font-weight:700}
+.kd{border-top:1px solid var(--line);padding:4px 12px 12px}
+.kd .dy{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px;line-height:1.5}
+.kd .dy:last-child{border-bottom:0}.kd .dt{font-weight:800;margin-right:6px}.kd .tp{font-weight:700;margin-right:6px}.kd .tp.hi{color:var(--acc)}
+.kd .sg{font-size:13px;background:light-dark(#efe9db,#2b2824);border-radius:6px;padding:1px 6px;margin-right:4px}
+.kd .tx{display:block}.kd .tx::before{content:"処置 ";color:var(--mute);font-size:12px}
+.kd .sy::before{content:"症状 ";color:var(--mute);font-size:12px}.kd .sy{display:block}
+mark{background:#f2c230;color:#1d1a10;border-radius:3px;padding:0 2px}
+.tl .kbtn{margin-left:6px;font:700 13px/1 "Noto Sans JP",sans-serif;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.stat div{border:1px solid var(--line);border-radius:10px;padding:6px}.stat b{display:block;font:800 22px/1.2 "M PLUS 1p",sans-serif}.stat span{font-size:12px;color:var(--mute)}
+.toptx{margin:8px 0 0;padding-left:20px;font-size:14px}
 </style></head><body>
 <header>
-  <div class="hrow"><h1>牛舎ポケット台帳</h1><a href="../gyusha-map/">🐄 マップ</a><a href="../zaiko/">📦 在庫</a><a href="#" id="goHome">一覧</a><a href="#data" id="goData">データ</a></div>
+  <div class="hrow"><h1>牛舎カルテ</h1><a href="../gyusha-map/#map">🐄 マップ</a><a href="../zaiko/">📦 在庫</a><a href="#" id="goHome">一覧</a><a href="#data" id="goData">データ</a></div>
   <div class="search"><input id="q" placeholder="耳標 or 10桁番号（例 528J）" autocomplete="off" autocapitalize="characters" aria-label="耳標か個体識別番号で検索"><button class="scanbtn" id="scan" type="button" aria-label="バーコードを読み取る">読取</button></div>
 </header>
 <main id="app"></main>
@@ -97,7 +116,7 @@ let db={cows:{},events:[],cfg:{gK:285,gA:283}};
 const app=document.getElementById('app'),q=document.getElementById('q'),sheet=document.getElementById('sheet'),panel=document.getElementById('panel'),fab=document.getElementById('fab');
 let filt='すべて',tlFilt='すべて',cur=null,wRange='2年',tlAll=false;
 function load(){IX=null;try{const s=localStorage.getItem(K);if(s){const d=JSON.parse(s);db={cows:d.cows||{},events:d.events||[],cfg:Object.assign({gK:285,gA:283},d.cfg||{})}}}catch(e){}}
-function save(){IX=null;try{localStorage.setItem(K,JSON.stringify(db));return true}catch(e){toast('保存できませんでした。データ画面から書き出してください');return false}}
+function save(){IX=null;try{const r=JSON.stringify(db);localStorage.setItem(K,r);if(typeof lastRaw!=='undefined')lastRaw=r;return true}catch(e){toast('保存できませんでした。データ画面から書き出してください');return false}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today=()=>fmt(new Date());
@@ -159,7 +178,8 @@ function home(){fab.hidden=true;cur=null;
   const ORD=['成雌牛舎','黒毛ドナー牛舎','総合牛舎','育成牛舎','試験牛舎','繁殖牛舎','放牧・その他'];const barns=['すべて',...[...new Set(tags.map(t=>loc(t).barn||'未登録'))].sort((a,b)=>(ORD.indexOf(a)+99)%99-(ORD.indexOf(b)+99)%99)];
   const shown=tags.filter(t=>filt==='すべて'||(loc(t).barn||'未登録')===filt);
   const rec=[...db.events].sort((a,b)=>(b.date+b.id)>(a.date+a.id)?1:-1).slice(0,6);
-  app.innerHTML=`<h2>分娩の監視（予定日の14日前から）</h2><div class="list">${w.length?w.map(x=>rowHTML(x.t,`<span class="due ${x.p.left<=14?'hot':''}">${x.p.left>=0?'あと'+x.p.left+'日':(-x.p.left)+'日超過'}<br><span class="small">${md(x.p.due)}${x.p.conf?'':'・未鑑定'}</span></span>`)).join(''):'<div class="empty">30日以内に分娩予定の牛はいません</div>'}</div>
+  app.innerHTML=`<a class="row" href="#sx" style="margin-top:4px"><span class="chip" style="min-width:auto">🔍</span><span class="t"><b>症状から過去の治療を探す</b><br>${KE?`過去のカルテ ${KE.eps.length}回分（${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}）`:'過去のカルテはまだ入っていません'}</span></a>
+  <h2>分娩の監視（予定日の14日前から）</h2><div class="list">${w.length?w.map(x=>rowHTML(x.t,`<span class="due ${x.p.left<=14?'hot':''}">${x.p.left>=0?'あと'+x.p.left+'日':(-x.p.left)+'日超過'}<br><span class="small">${md(x.p.due)}${x.p.conf?'':'・未鑑定'}</span></span>`)).join(''):'<div class="empty">30日以内に分娩予定の牛はいません</div>'}</div>
   <h2>最近の記録</h2><div class="list">${rec.length?rec.map(e=>`<a class="row" href="#c-${esc(e.tag)}"><span class="chip">${esc(e.tag)}</span><span class="t"><b>${esc(e.type)}</b> ${esc(summary(e))}<br>${esc(e.date)}</span></a>`).join(''):'<div class="empty">記録はまだありません</div>'}</div>
   <h2>牛の一覧（${shown.length}頭）</h2><div class="filters">${barns.map(b=>`<button class="${b===filt?'on':''}" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>
   <div class="list" style="margin-top:8px">${shown.map(t=>rowHTML(t)).join('')}</div>
@@ -205,13 +225,15 @@ function cowView(t){cur=t;const c=db.cows[t];if(!c){app.innerHTML=`<div class="c
    <div><small>母の父</small>${esc((dam&&dam.sire)||c.dsire||'—')}</div><div><small>母の母</small>${dam?tagLink(dam.dam,dam.dam||'—'):'—'}</div></div>
    ${kids.length?`<p class="small" style="margin:10px 0 4px">子（${kids.length}頭）</p><div class="list">${kids.map(k=>rowHTML(k,`<span class="due">${esc(db.cows[k].birth?md(db.cows[k].birth):'')}</span>`)).join('')}</div>`:''}
    <h2>体重</h2>${w.length?`<div class="card">${wAll.length>2?`<div class="filters" style="margin-bottom:6px">${['1年','2年','全部'].map(r=>`<button class="${r===wRange?'on':''}" data-r="${r}">${r}</button>`).join('')}</div>`:''}<div class="fig" id="wfig"><svg id="wsvg" role="img" aria-label="体重の推移"></svg></div><p class="small" style="margin:6px 0 0">最新 <b style="color:var(--ink);font-size:15px">${esc(wl.kg)} kg</b>（${esc(wl.date)}）${wd!=null?`・前回比 ${wd>0?'＋':wd<0?'－':'±'}${Math.abs(wd)} kg`:''}${dg?'<br>増体 '+esc(dg):''}</p></div>`:'<div class="empty">体重の記録はまだありません</div>'}${bodyHTML}
+   ${(KEX[t]||[]).length?`<h2>治療の経過（過去のカルテ ${KEX[t].length}回）</h2><p class="small" style="margin:0">＋を押すと毎日の経過が開きます。新しい順。</p>${KEX[t].map(e=>epHTML(e)).join('')}`:''}
    <h2>記録（${ev.length}件）</h2><div class="filters">${types.map(k=>`<button class="${k===tlFilt?'on':''}" data-f="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-   <ul class="tl" style="margin-top:10px">${tl.length?tl.map(e=>`<li class="${esc(e.type)}" data-id="${esc(e.id)}"><span class="d">${esc(e.date)}</span><br><span class="k">${esc(e.type)}</span>${esc(summary(e))}${e.by?`<span class="small">（${esc(e.by)}）</span>`:''}</li>`).join(''):'<li>記録はまだありません</li>'}</ul>${tl0.length>tl.length?`<div class="btns" style="margin-top:6px"><button class="btn" id="tlMore">古い記録も見る（あと${tl0.length-tl.length}件）</button></div>`:''}
+   <ul class="tl" style="margin-top:10px">${tl.length?tl.map(e=>`<li class="${esc(e.type)}" data-id="${esc(e.id)}"><span class="d">${esc(e.date)}</span><br><span class="k">${esc(e.type)}</span>${esc(summary(e))}${e.by?`<span class="small">（${esc(e.by)}）</span>`:''}${e.type==='治療'&&(KEX[t]||[]).some(x=>x.from<=e.date&&e.date<=x.to)?`<button class="kbtn" data-ep="${esc((KEX[t].find(x=>x.from<=e.date&&e.date<=x.to)||{}).id)}">＋経過</button>`:''}</li>`).join(''):'<li>記録はまだありません</li>'}</ul>${tl0.length>tl.length?`<div class="btns" style="margin-top:6px"><button class="btn" id="tlMore">古い記録も見る（あと${tl0.length-tl.length}件）</button></div>`:''}
    <div class="btns" style="margin-top:16px"><button class="btn" id="editCow">牛の情報を直す</button>${c.kid?`<button class="btn" id="nlbc">個体識別情報を調べる</button>`:''}</div>${c.kid?`<p class="small">番号をコピーして、家畜改良センターの検索サイト（www.id.nlbc.go.jp）を開きます。</p>`:''}`;
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{tlFilt=b.dataset.f;tlAll=false;cowView(t)});
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{wRange=b.dataset.r;const y=scrollY;cowView(t);scrollTo(0,y)});
   const tm=document.getElementById('tlMore');if(tm)tm.onclick=()=>{tlAll=true;const y=scrollY;cowView(t);scrollTo(0,y)};
   app.querySelectorAll('.tl li[data-id]').forEach(li=>li.onclick=()=>evForm(t,db.events.find(e=>e.id===li.dataset.id)));
+  app.querySelectorAll('.kbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const d=document.getElementById('ep-'+b.dataset.ep);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}});
   document.getElementById('editCow').onclick=()=>cowForm(t);
   const nb=document.getElementById('nlbc');if(nb)nb.onclick=async()=>{try{await navigator.clipboard.writeText(c.kid);toast('番号をコピーしました。検索欄に貼り付けてください')}catch(e){toast('番号：'+c.kid)}window.open('https://www.id.nlbc.go.jp/','_blank')};
   if(w.length){const s=document.getElementById('wsvg');const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;
@@ -285,19 +307,20 @@ function dataView(){fab.hidden=true;cur=null;
   app.innerHTML=`<h2>CSVを取り込む</h2><div class="card"><p class="small" style="margin-top:0">居場所台帳などのCSV。1行目の見出しに「耳標・生年月日・父・母・母の父・牛舎・房・名号」のどれかがあれば読み取ります。居場所が変わっていた牛には「移動」の記録が自動で付きます。</p>
    <input type="file" id="file" accept=".csv,.txt,text/csv" aria-label="CSVファイル"><label for="paste">または貼り付け</label><textarea id="paste" placeholder="耳標,生年月日,父,母,牛舎,房"></textarea>
    <div class="btns" style="margin-top:10px"><button class="btn pri" id="imp">取り込む</button></div></div>
-   <h2>職場データを取り込む（追加・更新）</h2><div class="card"><p class="small" style="margin-top:0">台帳などから作ったデータファイル（daicho-data-….json）を選びます。スマホで入れた記録は消えず、同じ記録は上書き、新しい記録だけ足されます。</p><input type="file" id="merge" accept=".json,application/json" aria-label="データファイル"></div>
+   <h2>職場データを取り込む（追加・更新）</h2><div class="card"><p class="small" style="margin-top:0">台帳などから作ったデータファイル（daicho-data-….json）か、過去のカルテ（karte-keika-….json）を選びます。スマホで入れた記録は消えず、同じ記録は上書き、新しい記録だけ足されます。</p><input type="file" id="merge" accept=".json,application/json" aria-label="データファイル"></div>
+   <h2>過去のカルテ（治療の経過）</h2><div class="card"><p class="small" style="margin:0">${KE?`入っています：${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}・治療 ${KE.eps.length}回・${new Set(KE.eps.map(e=>e.tag)).size}頭（${esc((KE.src||[]).join('、'))}）。新しいカルテを取り込むと、重なる日の分は入れ替わります。<br>このデータは下の「全データを書き出す」には入りません（元のExcelから作り直せます）。`:'まだ入っていません。上の「職場データを取り込む」で karte-keika-….json を選んでください。'}</p></div>
    <h2>バックアップ（週1回）</h2><div class="card"><div class="btns"><button class="btn pri" id="exJ">全データを書き出す（JSON）</button><button class="btn" id="exC">記録をCSVで書き出す（Excel用）</button></div>
    <label for="out">書き出した中身（ダウンロードできないときはここからコピー）</label><textarea id="out" readonly></textarea>
    <label for="restore">バックアップから戻す（全部入れ替え）</label><input type="file" id="restore" accept=".json,application/json"></div>
    <h2>設定</h2><div class="card"><label for="gK">黒毛和種の妊娠期間（日）</label><input id="gK" inputmode="numeric" value="${esc(db.cfg.gK)}"><label for="gA">アンガスの妊娠期間（日）</label><input id="gA" inputmode="numeric" value="${esc(db.cfg.gA)}">
    <p class="small">分娩予定＝授精日＋妊娠期間。移植は7日胚として7日引きます。職場で使っている日数に合わせて直してください。</p><button class="btn" id="saveCfg">設定を保存</button></div>
-   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div>`;
+   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div><p class="small" style="text-align:center;color:#8f877a">牛舎カルテ v7（単体）</p>`;
   document.getElementById('imp').onclick=()=>{const f=document.getElementById('file').files[0];if(f){const r=new FileReader();r.onload=()=>importCSV(String(r.result));r.readAsText(f)}else importCSV(document.getElementById('paste').value)};
   document.getElementById('exJ').onclick=()=>dl(`pocket-daicho-${today()}.json`,JSON.stringify(db),'application/json');
   document.getElementById('exC').onclick=()=>{const keys=['date','tag','type','sym','tx','temp','semen','embryo','res','calf','csex','cond','sire','kg',...BODY.map(b=>b[0]),'barn','pen','memo','by'];
     const head=['日付','耳標','種類','症状','処置・薬','体温','精液','受精卵','鑑定結果','子の耳標','子の性別','分娩状態','子の父','体重kg',...BODY.map(b=>b[1]+'cm'),'牛舎','房','メモ','担当'];
     dl(`pocket-daicho-records-${today()}.csv`,[head,...[...db.events].sort((a,b)=>a.date<b.date?-1:1).map(e=>keys.map(k=>e[k]))].map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv')};
-  document.getElementById('merge').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(String(r.result));if(!d.cows||!d.events)throw 0;let nc=0,ne=0,ue=0;
+  document.getElementById('merge').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(String(r.result));if(d.kind==='karte-keika'&&Array.isArray(d.eps)){keImport(d);return}if(!d.cows||!d.events)throw 0;let nc=0,ne=0,ue=0;
     for(const[t,c]of Object.entries(d.cows)){if(!db.cows[t])nc++;db.cows[t]=Object.assign(db.cows[t]||{},c);if(!c.gone)delete db.cows[t].gone}
     const byId=new Map(db.events.map((x,i)=>[x.id,i]));for(const ev of d.events){if(byId.has(ev.id)){db.events[byId.get(ev.id)]=ev;ue++}else{db.events.push(ev);ne++}}
     save();toast(`牛 新規${nc}頭・記録 新規${ne}件・更新${ue}件`);location.hash='';route()}catch(x){toast('このファイルは読めませんでした')}};r.readAsText(f)};
@@ -318,9 +341,79 @@ function loadSample(){const D=n=>addDays(today(),n);
    ...[[-60,32],[-45,48],[-30,61],[-14,78],[-1,92]].map(([d,kg])=>({id:uid(),tag:'570P',date:D(d),type:'体重',kg:String(kg)}))];
   save();toast('サンプルを入れました');route()}
 
+
+/* ===== 過去のカルテ（治療の経過）。大きいので localStorage とは別の IndexedDB（gyusha-karte）に置く ===== */
+let KE=null,KEX={};
+function kdb(){return new Promise((ok,ng)=>{const r=indexedDB.open('gyusha-karte',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}
+async function keGet(){try{const d=await kdb();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get('keika');q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function kePut(v){const d=await kdb();return new Promise((ok,ng)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,'keika');t.oncomplete=()=>ok();t.onerror=()=>ng(t.error)})}
+function keSet(d){KE=d;KEX={};if(d)for(const e of d.eps)(KEX[e.tag]||(KEX[e.tag]=[])).push(e);for(const k in KEX)KEX[k].sort((a,b)=>a.from<b.from?1:-1)}
+async function keImport(d){
+  const old=KE||{eps:[],terms:{},src:[],range:null};
+  /* 新しいファイルの回と、同じ牛で日付が重なる古い回は入れ替える（何度取り込んでも二重にならない） */
+  const nw={};for(const e of d.eps)(nw[e.tag]||(nw[e.tag]=[])).push(e);
+  const keep=old.eps.filter(o=>!(nw[o.tag]||[]).some(e=>!(e.to<o.from||e.from>o.to)));
+  const r=[...(old.range?[old.range]:[]),d.range].filter(Boolean);
+  const m={kind:'karte-keika',eps:[...keep,...d.eps],terms:Object.assign({},old.terms,d.terms),src:[...new Set([...(old.src||[]),...(d.src||[])])],
+    range:[r.map(x=>x[0]).sort()[0],r.map(x=>x[1]).sort().pop()],built:d.built};
+  try{await kePut(m)}catch(e){toast('保存できませんでした：'+e);return}
+  keSet(m);toast(`過去のカルテを入れました：治療 ${d.eps.length}回（全部で ${m.eps.length}回）`);route()}
+const ymd=s=>s?s.replace(/-0?/g,'/').replace(/^(\d{4})\//,'$1/'):'';
+const isOK=s=>/(^|[^A-Z])OK|治癒|完治|治った/.test(s||'');
+const epLast=e=>{for(let i=e.days.length-1;i>=0;i--)if(e.days[i][4])return e.days[i][4];return''};
+const epFirstTx=(e,i=0)=>{for(;i<e.days.length;i++){const t=e.days[i][4];if(t&&!isOK(t))return t}return''};
+function hl(s,w){s=esc(s);if(!w)return s;const ws=(Array.isArray(w)?w:[w]).filter(Boolean).map(esc).sort((a,b)=>b.length-a.length);
+  return ws.length?s.replace(new RegExp(ws.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'),m=>`<mark>${m}</mark>`):s}
+function epHTML(e,o={}){const ws=o.ws,last=epLast(e),ok=isOK(last);
+  const y1=e.from.slice(0,4),y2=e.to.slice(0,4);const rng=e.from===e.to?ymd(e.from):`${ymd(e.from)}〜${y1===y2?ymd(e.to).slice(5):ymd(e.to)}`;
+  const gone=db.cows[e.tag]&&db.cows[e.tag].gone;
+  /* 毎日の行：同じ内容が続く日は1行にまとめる */
+  const R=[];for(const d of e.days){const p=R[R.length-1],k=d.slice(1).join('|');if(p&&p.k===k&&!d[1])p.to=d[0],p.c++;else R.push({d,k,to:null,c:1})}
+  let ps='';const rows=R.map(x=>{const[dt,tp,sg,sy,tx,nx,no]=x.d;const syH=sy&&sy!==ps?`<span class="sy">${hl(sy,ws)}</span>`:'';ps=sy||ps;
+    return `<div class="dy"><span class="dt">${esc(md(dt))}${x.to?`〜${esc(md(x.to))}（${x.c}日 同じ）`:''}</span>${tp?`<span class="tp ${tp>=39.5?'hi':''}">${esc(tp)}℃</span>`:''}${sg?sg.split(' ').map(s=>`<span class="sg">${esc(s)}</span>`).join(''):''}${syH}${tx?`<span class="tx">${hl(tx,ws)}</span>`:''}${nx?`<span class="small">次回 ${esc(nx)}</span>`:''}${no?`<span class="small"> 備考 ${hl(no,ws)}</span>`:''}</div>`}).join('');
+  const T=KE&&KE.terms||{},used=Object.keys(T).filter(k=>e.days.some(d=>(d[4]||'').includes(k)));
+  return `<details class="ep" id="ep-${esc(e.id)}"${o.open?' open':''}><summary><span class="plus" aria-hidden="true"></span>${o.tag?`<span class="chip">${esc(e.tag)}</span>`:''}<span class="es"><b>${hl(e.syms.slice(0,2).join('／')||'（症状なし）',ws)}${e.syms.length>2?' ほか':''}</b><br>${esc(rng)}（${e.n}日・${e.days.length}回記入）${e.grp?'・'+esc(e.grp):''}${gone?'・<span class="small">除籍</span>':''}<br>最初の処置：${hl(epFirstTx(e)||'—',ws)}<br>${ok?`<span class="ok">→ OK（${esc(md(e.days.filter(d=>isOK(d[4]))[0][0]))}）</span>`:`<span>→ 最後：${esc(last||'—')}</span>`}</span></summary>
+   <div class="kd">${rows}${used.length?`<p class="small" style="margin:8px 0 0">${used.map(k=>`${esc(k)}＝${esc(T[k])}`).join('／')}</p>`:''}${o.tag?`<p style="margin:8px 0 0"><a href="#c-${esc(e.tag)}">${esc(e.tag)} の牛のページへ</a></p>`:''}</div></details>`}
+/* 症状のことばの言い換え（同じ意味で探す） */
+const SYN=[['咳','せき','セキ'],['熱','発熱'],['ビッコ','跛行','びっこ'],['へそ','臍','ヘソ','ヘルニア'],['ヤセ','やせ','痩せ'],['鼻水','鼻汁'],['下痢','軟便','水様便'],['ピロ','ピロプラズマ']];
+function words(w){w=w.normalize('NFKC').trim();if(!w)return[];const s=SYN.find(g=>g.includes(w));return s||[w]}
+const tnorm=s=>s.normalize('NFKC').replace(/\d+(\.\d+)?\s*(ml|mL|ML|g|cc|錠|本|個|kg|Kg)/g,'').replace(/[①-⑳]\s*\/\s*[①-⑳]|\d+\s*\/\s*\d+|[①-⑳]/g,'').replace(/(Im|Iv|Sc|SC|IM|IV|Po|PO)(?![a-z])/g,' ').replace(/([A-Za-z\)])\d{1,2}(?=\s|$)/g,'$1').replace(/annz/gi,'AnNZ').split(/[\s、,]+/).filter(Boolean).sort().join(' ');
+let sxTx=false,sxMore=false;
+const CHIPS=['下痢','咳','鼻水','熱','蹄','ビッコ','ピロ','関節','帝王切開','除角','へそ','貧血','ヤセ','目','皮膚','乳房','起立不能','食欲'];
+function sxView(w0){fab.hidden=true;cur=null;const w=(w0||'').trim();
+  if(!KE){app.innerHTML=`<h2>症状から過去の治療を探す</h2><div class="card"><p style="margin-top:0">過去のカルテ（治療の経過）がまだ入っていません。</p><p class="small">データ画面の「職場データを取り込む」で <b>karte-keika-….json</b> を選ぶと入ります。</p><a class="btn pri" href="#data" style="text-decoration:none;display:inline-block">データ画面へ</a></div>`;return}
+  const ws=words(w);const hit=e=>e.days.some(d=>ws.some(x=>(d[3]||'').includes(x)||(d[6]||'').includes(x)||(sxTx&&(d[4]||'').includes(x))));
+  const res=w?KE.eps.filter(hit).sort((a,b)=>a.from<b.from?1:-1):[];
+  let stat='';
+  if(w&&res.length){const okD=[],first={};
+    for(const e of res){const i=e.days.findIndex(d=>ws.some(x=>(d[3]||'').includes(x)||(d[6]||'').includes(x)||(sxTx&&(d[4]||'').includes(x))));const s=e.days[Math.max(i,0)][0];
+      const o=e.days.find(d=>d[0]>=s&&isOK(d[4]));if(o)okD.push(diff(s,o[0])+1);
+      const t=tnorm(epFirstTx(e,Math.max(i,0)));if(t)first[t]=(first[t]||0)+1}
+    okD.sort((a,b)=>a-b);const med=okD.length?okD[Math.floor((okD.length-1)/2)]:null;
+    const top=Object.entries(first).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    stat=`<div class="card"><div class="stat"><div><b>${res.length}</b><span>回</span></div><div><b>${new Set(res.map(e=>e.tag)).size}</b><span>頭</span></div><div><b>${med!=null?med+'日':'—'}</b><span class="small" style="display:none"></span><span>OKまで</span></div></div>
+     <p class="small" style="margin:8px 0 0">OKまでの日数は真ん中の値。OKと書かれた回 ${okD.length}／${res.length}回${okD.length?`（早い ${okD[0]}日〜長い ${okD[okD.length-1]}日）`:''}。カルテに「OK」が書かれていない回は数えていません。</p>
+     ${top.length?`<p style="margin:10px 0 0;font-weight:700">よく使われた最初の処置</p><ol class="toptx">${top.map(([t,n])=>`<li>${hl(t,ws)} <span class="small">${n}回</span></li>`).join('')}</ol><p class="small" style="margin:4px 0 0">量や「1/3」などの回数は除いてまとめています。目安です。治療は獣医の指示どおりに。</p>`:''}</div>`}
+  const shown=sxMore?res:res.slice(0,30);
+  app.innerHTML=`<h2>症状から過去の治療を探す</h2><div class="search" style="margin:0"><input id="sxq" value="${esc(w)}" placeholder="例：下痢、咳、蹄" autocomplete="off" style="font-size:20px;padding:12px 14px" aria-label="症状のことば"><button class="scanbtn" id="sxgo">探す</button></div>
+   <div class="filters" style="margin-top:8px">${CHIPS.map(c=>`<button class="${ws.includes(c)?'on':''}" data-w="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+   <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="sxtx" ${sxTx?'checked':''} style="width:22px;min-height:22px"> 処置・薬の名前でも探す（例：ネオアス、Aセット）</label>
+   ${w?(res.length?stat+`<h2>見つかった治療（${res.length}回・新しい順）</h2><p class="small" style="margin:0">＋を押すと、その回の毎日の経過（体温・便・処置・次回）が開きます。</p>${shown.map(e=>epHTML(e,{ws,tag:true})).join('')}${res.length>shown.length?`<div class="btns" style="margin-top:10px"><button class="btn" id="sxmore">残り ${res.length-shown.length}回も見る</button></div>`:''}`:`<div class="empty">「${esc(w)}」の治療は見つかりません。ことばを短くしてみてください（例：「右後蹄底潰瘍」→「蹄」）。</div>`):`<div class="empty">上のボタンか、ことばを入れて探します。</div>`}
+   <p class="small" style="margin-top:14px">入っているカルテ：${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}・治療 ${KE.eps.length}回（${esc((KE.src||[]).join('、'))}）</p>`;
+  const go=v=>{sxMore=false;location.hash='sx/'+encodeURIComponent(v.trim())};
+  const qi=document.getElementById('sxq');qi.addEventListener('keydown',e=>{if(e.key==='Enter'){qi.blur();go(qi.value)}});
+  document.getElementById('sxgo').onclick=()=>go(qi.value);
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>go(b.dataset.w));
+  document.getElementById('sxtx').onchange=e=>{sxTx=e.target.checked;sxView(w)};
+  const mb=document.getElementById('sxmore');if(mb)mb.onclick=()=>{sxMore=true;const y=scrollY;sxView(w);scrollTo(0,y)}}
+
 function route(){const h=decodeURIComponent(location.hash.slice(1));close();
-  if(h==='data')dataView();else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
+  if(h==='data')dataView();else if(h==='sx'||h.startsWith('sx/'))sxView(h.slice(3));else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
+/* 牛舎マップの台帳タブなど、同じスマホのほかの画面で記録が書きかわったら読み直す（古い中身で上書きしないため） */
+var lastRaw=localStorage.getItem(K);function reloadIfChanged(){const r=localStorage.getItem(K);if(r===lastRaw)return;lastRaw=r;load();if(!sheet.classList.contains('open'))route()}
+window.addEventListener('storage',e=>{if(e.key===K)reloadIfChanged()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadIfChanged()});
 const byKid=n=>Object.keys(db.cows).find(k=>(db.cows[k].kid||'')===n);
 function openKid(n){const t=byKid(n);if(t){location.hash='c-'+t;return}askKid(n)}
 q.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=norm(q.value);if(!t)return;q.value='';q.blur();if(/^\d{10}$/.test(t))openKid(t);else location.hash='c-'+t}});
@@ -352,6 +445,7 @@ async function startScan(){
 document.getElementById('scan').onclick=startScan;
 sheet.addEventListener('click',e=>{if(e.target===sheet)stopCam()});
 document.getElementById('goHome').onclick=e=>{e.preventDefault();q.value='';history.replaceState(null,'',location.pathname+location.search);route()};
+keGet().then(d=>{if(d){keSet(d);if(!sheet.classList.contains('open'))route()}});
 load();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 route();
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')}catch(e){}
