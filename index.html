@@ -99,6 +99,7 @@ details.ep .es{flex:1;font-size:14px;color:var(--mute);line-height:1.45}.ep .es 
 mark{background:#f2c230;color:#1d1a10;border-radius:3px;padding:0 2px}
 .tl .kbtn{margin-left:6px;font:700 13px/1 "Noto Sans JP",sans-serif;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.stat div{border:1px solid var(--line);border-radius:10px;padding:6px}.stat b{display:block;font:800 22px/1.2 "M PLUS 1p",sans-serif}.stat span{font-size:12px;color:var(--mute)}
+.now{display:block;color:var(--ink);font-weight:700}.grph{font:800 16px/1.3 'M PLUS 1p',sans-serif;margin:16px 0 0;color:var(--mute)}
 .toptx{margin:8px 0 0;padding-left:20px;font-size:14px}
 </style></head><body>
 <header>
@@ -178,7 +179,8 @@ function home(){fab.hidden=true;cur=null;
   const ORD=['成雌牛舎','黒毛ドナー牛舎','総合牛舎','育成牛舎','試験牛舎','繁殖牛舎','放牧・その他'];const barns=['すべて',...[...new Set(tags.map(t=>loc(t).barn||'未登録'))].sort((a,b)=>(ORD.indexOf(a)+99)%99-(ORD.indexOf(b)+99)%99)];
   const shown=tags.filter(t=>filt==='すべて'||(loc(t).barn||'未登録')===filt);
   const rec=[...db.events].sort((a,b)=>(b.date+b.id)>(a.date+a.id)?1:-1).slice(0,6);
-  app.innerHTML=`<a class="row" href="#sx" style="margin-top:4px"><span class="chip" style="min-width:auto">🔍</span><span class="t"><b>症状から過去の治療を探す</b><br>${KE?`過去のカルテ ${KE.eps.length}回分（${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}）`:'過去のカルテはまだ入っていません'}</span></a>
+  const TN=txNow();app.innerHTML=`${KE?`<a class="row" href="#tx" style="margin-top:4px;border:2px solid var(--acc)"><span class="chip" style="min-width:auto;background:var(--acc);color:#fff">🩺</span><span class="t"><b>治療中の牛 ${TN.cur.length}頭</b><br>カルテ ${esc(ymd(TN.last))} の分・${[...new Set(TN.cur.map(e=>e.grp.split('・').pop()).filter(Boolean))].slice(0,5).map(esc).join('・')}</span></a>`:''}
+  <a class="row" href="#sx" style="margin-top:8px"><span class="chip" style="min-width:auto">🔍</span><span class="t"><b>症状から過去の治療を探す</b><br>${KE?`過去のカルテ ${KE.eps.length}回分（${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}）`:'過去のカルテはまだ入っていません'}</span></a>
   <h2>分娩の監視（予定日の14日前から）</h2><div class="list">${w.length?w.map(x=>rowHTML(x.t,`<span class="due ${x.p.left<=14?'hot':''}">${x.p.left>=0?'あと'+x.p.left+'日':(-x.p.left)+'日超過'}<br><span class="small">${md(x.p.due)}${x.p.conf?'':'・未鑑定'}</span></span>`)).join(''):'<div class="empty">30日以内に分娩予定の牛はいません</div>'}</div>
   <h2>最近の記録</h2><div class="list">${rec.length?rec.map(e=>`<a class="row" href="#c-${esc(e.tag)}"><span class="chip">${esc(e.tag)}</span><span class="t"><b>${esc(e.type)}</b> ${esc(summary(e))}<br>${esc(e.date)}</span></a>`).join(''):'<div class="empty">記録はまだありません</div>'}</div>
   <h2>牛の一覧（${shown.length}頭）</h2><div class="filters">${barns.map(b=>`<button class="${b===filt?'on':''}" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>
@@ -217,7 +219,7 @@ function cowView(t){cur=t;const c=db.cows[t];if(!c){app.innerHTML=`<div class="c
   app.innerHTML=`<div class="tagwrap"><div class="bigtag">${tagSVG(t)}</div><dl class="facts">
    <dt>品種</dt><dd>${esc(d?d.breed+'・'+d.sex:'不明')}</dd><dt>生まれ</dt><dd>${esc(c.birth||(d?d.y:'—'))}${age!=null?`（${age}か月）`:''}</dd>
    ${c.name?`<dt>名号</dt><dd>${esc(c.name)}</dd>`:''}<dt>居場所</dt><dd>${esc([l.barn,l.pen].filter(Boolean).join(' ')||'未登録')}${l.since?`<span class="small"> ${md(l.since)}〜</span>`:''}</dd><dt>個体識別</dt><dd>${c.kid?`<span class="kid">${esc(c.kid.slice(0,5))} ${esc(c.kid.slice(5,9))} ${esc(c.kid.slice(9))}</span>`:'<span class="small">未登録（「牛の情報を直す」か読取で登録）</span>'}</dd>${c.plan?`<dt>給餌プラン</dt><dd>${esc(c.plan)}</dd>`:''}${c.parity1?`<dt>初産</dt><dd><span class="hatsu">${c.parity1==='?'?'初?（初産か不明）':'初（初産）'}</span></dd>`:''}</dl></div>
-   ${c.gone?`<div class="banner">除籍 ${esc(c.gone==='台帳外'?'':c.gone)} ${esc(c.goneWhy||'')}</div>`:''}
+   ${(()=>{const tn=txNow().cur.find(e=>e.tag===t);return tn?`<div class="alert" style="background:var(--acc)">🩺 治療中（${esc(md(tn.from))}から${diff(tn.from,txNow().last)+1}日目）：${esc(tn.syms.slice(-1)[0]||'')}<br><span style="font-weight:400;font-size:14px">今：${esc(tn.days[tn.days.length-1][4]||'—')}${tn.days[tn.days.length-1][5]?'・次回 '+esc(tn.days[tn.days.length-1][5]):''}</span></div>`:''})()}${c.gone?`<div class="banner">除籍 ${esc(c.gone==='台帳外'?'':c.gone)} ${esc(c.goneWhy||'')}</div>`:''}
    ${p?(p.left<=14?`<div class="alert">分娩予定 ${esc(p.due)}（${p.left>=0?'あと'+p.left+'日':(-p.left)+'日超過'}）・監視中${p.conf?'':'・妊娠鑑定まだ'}${p.list&&p.vdue&&p.vdue!==p.due?`<br><span style="font-weight:400;font-size:14px">Velosでは ${esc(p.vdue)}</span>`:''}</div>`:`<div class="note">分娩予定 ${esc(p.due)}（あと${p.left}日）${p.conf?'・妊娠確認済み':'・妊娠鑑定まだ'}<br><span class="small">${p.list?'配布リストの予定日'+(p.vdue&&p.vdue!==p.due?`（Velosでは ${esc(p.vdue)}）`:''):esc(p.from.date)+'の'+esc(p.from.type)+'から計算した目安'}</span></div>`):''}
    ${c.memo?`<div class="note">${esc(c.memo)}</div>`:''}
    ${mapInfo(t)}
@@ -314,7 +316,7 @@ function dataView(){fab.hidden=true;cur=null;
    <label for="restore">バックアップから戻す（全部入れ替え）</label><input type="file" id="restore" accept=".json,application/json"></div>
    <h2>設定</h2><div class="card"><label for="gK">黒毛和種の妊娠期間（日）</label><input id="gK" inputmode="numeric" value="${esc(db.cfg.gK)}"><label for="gA">アンガスの妊娠期間（日）</label><input id="gA" inputmode="numeric" value="${esc(db.cfg.gA)}">
    <p class="small">分娩予定＝授精日＋妊娠期間。移植は7日胚として7日引きます。職場で使っている日数に合わせて直してください。</p><button class="btn" id="saveCfg">設定を保存</button></div>
-   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div><p class="small" style="text-align:center;color:#8f877a">牛舎カルテ v7（単体）</p>`;
+   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div><p class="small" style="text-align:center;color:#8f877a">牛舎カルテ v8（単体）</p>`;
   document.getElementById('imp').onclick=()=>{const f=document.getElementById('file').files[0];if(f){const r=new FileReader();r.onload=()=>importCSV(String(r.result));r.readAsText(f)}else importCSV(document.getElementById('paste').value)};
   document.getElementById('exJ').onclick=()=>dl(`pocket-daicho-${today()}.json`,JSON.stringify(db),'application/json');
   document.getElementById('exC').onclick=()=>{const keys=['date','tag','type','sym','tx','temp','semen','embryo','res','calf','csex','cond','sire','kg',...BODY.map(b=>b[0]),'barn','pen','memo','by'];
@@ -372,7 +374,7 @@ function epHTML(e,o={}){const ws=o.ws,last=epLast(e),ok=isOK(last);
   let ps='';const rows=R.map(x=>{const[dt,tp,sg,sy,tx,nx,no]=x.d;const syH=sy&&sy!==ps?`<span class="sy">${hl(sy,ws)}</span>`:'';ps=sy||ps;
     return `<div class="dy"><span class="dt">${esc(md(dt))}${x.to?`〜${esc(md(x.to))}（${x.c}日 同じ）`:''}</span>${tp?`<span class="tp ${tp>=39.5?'hi':''}">${esc(tp)}℃</span>`:''}${sg?sg.split(' ').map(s=>`<span class="sg">${esc(s)}</span>`).join(''):''}${syH}${tx?`<span class="tx">${hl(tx,ws)}</span>`:''}${nx?`<span class="small">次回 ${esc(nx)}</span>`:''}${no?`<span class="small"> 備考 ${hl(no,ws)}</span>`:''}</div>`}).join('');
   const T=KE&&KE.terms||{},used=Object.keys(T).filter(k=>e.days.some(d=>(d[4]||'').includes(k)));
-  return `<details class="ep" id="ep-${esc(e.id)}"${o.open?' open':''}><summary><span class="plus" aria-hidden="true"></span>${o.tag?`<span class="chip">${esc(e.tag)}</span>`:''}<span class="es"><b>${hl(e.syms.slice(0,2).join('／')||'（症状なし）',ws)}${e.syms.length>2?' ほか':''}</b><br>${esc(rng)}（${e.n}日・${e.days.length}回記入）${e.grp?'・'+esc(e.grp):''}${gone?'・<span class="small">除籍</span>':''}<br>最初の処置：${hl(epFirstTx(e)||'—',ws)}<br>${ok?`<span class="ok">→ OK（${esc(md(e.days.filter(d=>isOK(d[4]))[0][0]))}）</span>`:`<span>→ 最後：${esc(last||'—')}</span>`}</span></summary>
+  return `<details class="ep" id="ep-${esc(e.id)}"${o.open?' open':''}><summary><span class="plus" aria-hidden="true"></span>${o.tag?`<span class="chip">${esc(e.tag)}</span>`:''}<span class="es"><b>${hl(e.syms.slice(0,2).join('／')||'（症状なし）',ws)}${e.syms.length>2?' ほか':''}</b><br>${esc(rng)}（${e.n}日・${e.days.length}回記入）${e.grp?'・'+esc(e.grp):''}${gone?'・<span class="small">除籍</span>':''}<br>${o.now?(()=>{const L=e.days[e.days.length-1],tp=[...e.days].reverse().find(d=>d[1]);const l=db.cows[e.tag]?loc(e.tag):null;return `<span class="now">今：${esc(L[4]||'—')}</span>${L[5]?`次回 ${esc(L[5])}・`:''}${tp?`体温 ${esc(tp[1])}℃（${esc(md(tp[0]))}）・`:''}${diff(e.from,L[0])+1}日目${l&&(l.barn||l.pen)?`<br>台帳の居場所：${esc([l.barn,l.pen].filter(Boolean).join(' '))}`:''}`})():`最初の処置：${hl(epFirstTx(e)||'—',ws)}<br>${ok?`<span class="ok">→ OK（${esc(md(e.days.filter(d=>isOK(d[4]))[0][0]))}）</span>`:`<span>→ 最後：${esc(last||'—')}</span>`}`}</span></summary>
    <div class="kd">${rows}${used.length?`<p class="small" style="margin:8px 0 0">${used.map(k=>`${esc(k)}＝${esc(T[k])}`).join('／')}</p>`:''}${o.tag?`<p style="margin:8px 0 0"><a href="#c-${esc(e.tag)}">${esc(e.tag)} の牛のページへ</a></p>`:''}</div></details>`}
 /* 症状のことばの言い換え（同じ意味で探す） */
 const SYN=[['咳','せき','セキ'],['熱','発熱'],['ビッコ','跛行','びっこ'],['へそ','臍','ヘソ','ヘルニア'],['ヤセ','やせ','痩せ'],['鼻水','鼻汁'],['下痢','軟便','水様便'],['ピロ','ピロプラズマ']];
@@ -407,8 +409,20 @@ function sxView(w0){fab.hidden=true;cur=null;const w=(w0||'').trim();
   document.getElementById('sxtx').onchange=e=>{sxTx=e.target.checked;sxView(w)};
   const mb=document.getElementById('sxmore');if(mb)mb.onclick=()=>{sxMore=true;const y=scrollY;sxView(w);scrollTo(0,y)}}
 
+/* ===== 治療中の牛：取り込んだカルテのいちばん新しい日に載っている牛（OKで終わった牛は除く） ===== */
+function txNow(){if(!KE)return{last:null,cur:[],done:[]};const last=KE.range[1];
+  const cur=KE.eps.filter(e=>e.to===last&&!isOK(e.days[e.days.length-1][4]));
+  const done=KE.eps.filter(e=>diff(e.to,last)<=7&&!cur.includes(e)).sort((a,b)=>a.to<b.to?1:-1);return{last,cur,done}}
+function txView(){fab.hidden=true;cur=null;
+  if(!KE){app.innerHTML=`<h2>治療中の牛</h2><div class="card"><p style="margin-top:0">カルテ（治療の経過）がまだ入っていません。</p><a class="btn pri" href="#data" style="text-decoration:none;display:inline-block">データ画面へ</a></div>`;return}
+  const{last,cur:C,done}=txNow();const g={};for(const e of C){const k=(e.days[e.days.length-1]&&e.grp.split('・').pop())||'（群なし）';(g[k]||(g[k]=[])).push(e)}
+  const keys=Object.keys(g).sort();
+  app.innerHTML=`<h2>治療中の牛（${C.length}頭）</h2><p class="small" style="margin:0">カルテの ${esc(ymd(last))} の分に載っていて、OKになっていない牛です。＋で毎日の経過が開きます。カルテを新しく取り込むと入れかわります。</p>
+   ${keys.map(k=>`<p class="grph">${esc(k)}（${g[k].length}頭）</p>${g[k].sort((a,b)=>a.tag<b.tag?-1:1).map(e=>epHTML(e,{tag:true,now:true})).join('')}`).join('')||'<div class="empty">治療中の牛はいません</div>'}
+   ${done.length?`<h2>この7日でカルテから外れた牛（${done.length}頭）</h2><p class="small" style="margin:0">OKになった、または記入が止まった牛。</p>${done.map(e=>epHTML(e,{tag:true})).join('')}`:''}`}
+
 function route(){const h=decodeURIComponent(location.hash.slice(1));close();
-  if(h==='data')dataView();else if(h==='sx'||h.startsWith('sx/'))sxView(h.slice(3));else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
+  if(h==='data')dataView();else if(h==='sx'||h.startsWith('sx/'))sxView(h.slice(3));else if(h==='tx')txView();else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 /* 牛舎マップの台帳タブなど、同じスマホのほかの画面で記録が書きかわったら読み直す（古い中身で上書きしないため） */
 var lastRaw=localStorage.getItem(K);function reloadIfChanged(){const r=localStorage.getItem(K);if(r===lastRaw)return;lastRaw=r;load();if(!sheet.classList.contains('open'))route()}
