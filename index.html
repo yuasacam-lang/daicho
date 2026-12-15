@@ -459,8 +459,10 @@ async function qrView(){fab.hidden=true;cur=null;qrStop();
         else{S.textContent='そろいました。入れています…';qrStop();
           try{const d=await qrUnpack(Array.from({length:q.n},(_,i)=>q.parts[i+1]).join(''));if(d.kind!=='karte-keika'||!Array.isArray(d.eps))throw new Error('中身がカルテではありません');
             const gap=d.prev&&KE&&KE.range&&KE.range[1]<d.prev?KE.range[1]:(d.prev&&!KE?'なし':null);
-            location.hash='';await keImport(d);
-            if(gap)setTimeout(()=>toast(`注意：スマホのカルテは${gap==='なし'?'空でした':ymd(gap)+'まで'}。${ymd(d.prev)}の分が抜けているかも。jsonで入れ直すと確実です`),2700)}
+            history.replaceState(null,'','#qrok');await keImport(d);window.scrollTo(0,0);
+            app.innerHTML=`<h2>✅ 入りました</h2><div class="card"><p style="margin-top:0;font-size:20px;font-weight:700">カルテは ${esc(ymd(KE.range[1]))} の分まで入っています</p><p>今回変わった治療 ${d.eps.length}回（${[...new Set(d.eps.map(e=>e.tag))].length}頭）を入れかえました。</p>
+             ${gap?`<p class="alert" style="background:var(--acc)">注意：読む前のスマホのカルテは${gap==='なし'?'空でした':esc(ymd(gap))+'まで'}でした。${esc(ymd(d.prev))}の分が抜けているかもしれません。jsonで入れ直すと確実です。</p>`:''}
+             <div class="btns"><a class="btn pri" href="#tx" style="text-decoration:none">🩺 治療中の牛を見る</a><a class="btn" href="#" style="text-decoration:none">最初の画面へ</a></div></div>`}
           catch(e){S.textContent='入れられませんでした：'+(e.message||e)}return}}}
     setTimeout(tick,120)};
   tick()}
