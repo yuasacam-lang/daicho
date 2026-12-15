@@ -180,6 +180,7 @@ function home(){fab.hidden=true;cur=null;
   const shown=tags.filter(t=>filt==='すべて'||(loc(t).barn||'未登録')===filt);
   const rec=[...db.events].sort((a,b)=>(b.date+b.id)>(a.date+a.id)?1:-1).slice(0,6);
   const TN=txNow();app.innerHTML=`${KE?`<a class="row" href="#tx" style="margin-top:4px;border:2px solid var(--acc)"><span class="chip" style="min-width:auto;background:var(--acc);color:#fff">🩺</span><span class="t"><b>治療中の牛 ${TN.cur.length}頭</b><br>カルテ ${esc(ymd(TN.last))} の分・${[...new Set(TN.cur.map(e=>e.grp.split('・').pop()).filter(Boolean))].slice(0,5).map(esc).join('・')}</span></a>`:''}
+  <a class="row" href="#qr" style="margin-top:8px"><span class="chip" style="min-width:auto">📷</span><span class="t"><b>QRで更新</b><br>パソコンの画面のQRを読んで、カルテの新しい分を入れる</span></a>
   <a class="row" href="#sx" style="margin-top:8px"><span class="chip" style="min-width:auto">🔍</span><span class="t"><b>症状から過去の治療を探す</b><br>${KE?`過去のカルテ ${KE.eps.length}回分（${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}）`:'過去のカルテはまだ入っていません'}</span></a>
   <h2>分娩の監視（予定日の14日前から）</h2><div class="list">${w.length?w.map(x=>rowHTML(x.t,`<span class="due ${x.p.left<=14?'hot':''}">${x.p.left>=0?'あと'+x.p.left+'日':(-x.p.left)+'日超過'}<br><span class="small">${md(x.p.due)}${x.p.conf?'':'・未鑑定'}</span></span>`)).join(''):'<div class="empty">30日以内に分娩予定の牛はいません</div>'}</div>
   <h2>最近の記録</h2><div class="list">${rec.length?rec.map(e=>`<a class="row" href="#c-${esc(e.tag)}"><span class="chip">${esc(e.tag)}</span><span class="t"><b>${esc(e.type)}</b> ${esc(summary(e))}<br>${esc(e.date)}</span></a>`).join(''):'<div class="empty">記録はまだありません</div>'}</div>
@@ -309,6 +310,7 @@ function dataView(){fab.hidden=true;cur=null;
   app.innerHTML=`<h2>CSVを取り込む</h2><div class="card"><p class="small" style="margin-top:0">居場所台帳などのCSV。1行目の見出しに「耳標・生年月日・父・母・母の父・牛舎・房・名号」のどれかがあれば読み取ります。居場所が変わっていた牛には「移動」の記録が自動で付きます。</p>
    <input type="file" id="file" accept=".csv,.txt,text/csv" aria-label="CSVファイル"><label for="paste">または貼り付け</label><textarea id="paste" placeholder="耳標,生年月日,父,母,牛舎,房"></textarea>
    <div class="btns" style="margin-top:10px"><button class="btn pri" id="imp">取り込む</button></div></div>
+   <h2>QRで更新</h2><div class="card"><p class="small" style="margin-top:0">毎日の新しい分（変わった牛だけ）はQRで入ります。スマホを替えたときなど全部入れ直すときは、下の json を使います。</p><a class="btn pri" href="#qr" style="text-decoration:none;display:inline-block">📷 QRを読む</a></div>
    <h2>職場データを取り込む（追加・更新）</h2><div class="card"><p class="small" style="margin-top:0">台帳などから作ったデータファイル（daicho-data-….json）か、過去のカルテ（karte-keika-….json）を選びます。スマホで入れた記録は消えず、同じ記録は上書き、新しい記録だけ足されます。</p><input type="file" id="merge" accept=".json,application/json" aria-label="データファイル"></div>
    <h2>過去のカルテ（治療の経過）</h2><div class="card"><p class="small" style="margin:0">${KE?`入っています：${esc(ymd(KE.range[0]))}〜${esc(ymd(KE.range[1]))}・治療 ${KE.eps.length}回・${new Set(KE.eps.map(e=>e.tag)).size}頭（${esc((KE.src||[]).join('、'))}）。新しいカルテを取り込むと、重なる日の分は入れ替わります。<br>このデータは下の「全データを書き出す」には入りません（元のExcelから作り直せます）。`:'まだ入っていません。上の「職場データを取り込む」で karte-keika-….json を選んでください。'}</p></div>
    <h2>バックアップ（週1回）</h2><div class="card"><div class="btns"><button class="btn pri" id="exJ">全データを書き出す（JSON）</button><button class="btn" id="exC">記録をCSVで書き出す（Excel用）</button></div>
@@ -316,7 +318,7 @@ function dataView(){fab.hidden=true;cur=null;
    <label for="restore">バックアップから戻す（全部入れ替え）</label><input type="file" id="restore" accept=".json,application/json"></div>
    <h2>設定</h2><div class="card"><label for="gK">黒毛和種の妊娠期間（日）</label><input id="gK" inputmode="numeric" value="${esc(db.cfg.gK)}"><label for="gA">アンガスの妊娠期間（日）</label><input id="gA" inputmode="numeric" value="${esc(db.cfg.gA)}">
    <p class="small">分娩予定＝授精日＋妊娠期間。移植は7日胚として7日引きます。職場で使っている日数に合わせて直してください。</p><button class="btn" id="saveCfg">設定を保存</button></div>
-   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div><p class="small" style="text-align:center;color:#8f877a">牛舎カルテ v8（単体）</p>`;
+   <h2>全部消す</h2><div class="card"><p class="small" style="margin-top:0">登録 ${Object.keys(db.cows).length}頭・記録 ${db.events.length}件。消す前に必ず書き出してください。</p><button class="btn warn" id="wipe">全データを消す</button></div><p class="small" style="text-align:center;color:#8f877a">牛舎カルテ v9（単体）</p>`;
   document.getElementById('imp').onclick=()=>{const f=document.getElementById('file').files[0];if(f){const r=new FileReader();r.onload=()=>importCSV(String(r.result));r.readAsText(f)}else importCSV(document.getElementById('paste').value)};
   document.getElementById('exJ').onclick=()=>dl(`pocket-daicho-${today()}.json`,JSON.stringify(db),'application/json');
   document.getElementById('exC').onclick=()=>{const keys=['date','tag','type','sym','tx','temp','semen','embryo','res','calf','csex','cond','sire','kg',...BODY.map(b=>b[0]),'barn','pen','memo','by'];
@@ -421,8 +423,46 @@ function txView(){fab.hidden=true;cur=null;
    ${keys.map(k=>`<p class="grph">${esc(k)}（${g[k].length}頭）</p>${g[k].sort((a,b)=>a.tag<b.tag?-1:1).map(e=>epHTML(e,{tag:true,now:true})).join('')}`).join('')||'<div class="empty">治療中の牛はいません</div>'}
    ${done.length?`<h2>この7日でカルテから外れた牛（${done.length}頭）</h2><p class="small" style="margin:0">OKになった、または記入が止まった牛。</p>${done.map(e=>epHTML(e,{tag:true})).join('')}`:''}`}
 
-function route(){const h=decodeURIComponent(location.hash.slice(1));close();
-  if(h==='data')dataView();else if(h==='sx'||h.startsWith('sx/'))sxView(h.slice(3));else if(h==='tx')txView();else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
+/* ===== QRで更新：パソコン画面のQR（何枚でも・順番ばらばらでよい）を読み、そろったら keImport ===== */
+let QR=null;
+function qrStop(){if(QR&&QR.stream)QR.stream.getTracks().forEach(t=>t.stop());if(QR)QR.on=false;QR=null}
+function qrLib(){return window.jsQR?Promise.resolve():new Promise((ok,ng)=>{const s=document.createElement('script');s.src='./jsqr.js';s.onload=ok;s.onerror=()=>ng(new Error('読み取りの部品を読めません（一度電波のある所で開いてください）'));document.head.appendChild(s)})}
+async function qrUnpack(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const st=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));return JSON.parse(await new Response(st).text())}
+async function qrView(){fab.hidden=true;cur=null;qrStop();
+  app.innerHTML=`<h2>📷 QRで更新</h2><div class="card"><p class="small" style="margin-top:0">パソコンの画面に出したQRにカメラを向けます。QRが何枚あっても、順番はばらばらで大丈夫です。そろうと自動で入ります。</p>
+   <video id="qv" playsinline muted style="width:100%;max-height:55vh;object-fit:cover;border-radius:12px;background:#000"></video>
+   <p id="qs" style="font-weight:700;font-size:20px;margin:10px 0 4px">カメラを準備しています…</p><div id="qd" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+   <div class="btns" style="margin-top:12px"><a class="btn" href="#data" style="text-decoration:none">やめる</a></div>
+   <p class="small">読めないとき：QRを画面いっぱいに大きく出す・画面の明るさを上げる・少し離す。カメラの許可を聞かれたら「許可」。</p></div>`;
+  const S=document.getElementById('qs'),Dv=document.getElementById('qd'),V=document.getElementById('qv');
+  if(!('DecompressionStream'in window)){S.textContent='このスマホのブラウザは古くて読めません。今までどおり json ファイルで入れてください。';return}
+  const q=QR={on:true,id:null,n:0,parts:{}};
+  try{await qrLib();q.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){S.textContent='カメラを使えません：'+(e.message||e);return}
+  if(QR!==q){q.stream.getTracks().forEach(t=>t.stop());return}
+  V.srcObject=q.stream;await V.play().catch(()=>{});S.textContent='QRにカメラを向けてください';
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const dots=()=>{Dv.innerHTML=Array.from({length:q.n},(_,i)=>`<span class="chip" style="min-width:auto;${q.parts[i+1]?'background:var(--acc);color:#fff':''}">${i+1}${q.parts[i+1]?' ✓':''}</span>`).join('')};
+  const tick=async()=>{if(!q.on||QR!==q||location.hash!=='#qr'||!document.getElementById('qv')){if(QR===q)qrStop();else q.stream.getTracks().forEach(t=>t.stop());return}
+    if(V.readyState>=2&&V.videoWidth){const k=Math.min(1,800/Math.max(V.videoWidth,V.videoHeight));cv.width=V.videoWidth*k|0;cv.height=V.videoHeight*k|0;cx.drawImage(V,0,0,cv.width,cv.height);
+      const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+      const m=r&&/^GSK1:(\w+):(\d+):(\d+):([A-Za-z0-9+/=]+)$/.exec(r.data.trim());
+      if(r&&!m)S.textContent='これは牛舎カルテ用のQRではありません';
+      if(m){const[,id,i,n,b]=m;if(q.id&&q.id!==id){S.textContent='別の日のQRが混ざりました。最初からやり直します';q.parts={}}
+        q.id=id;q.n=+n;if(!q.parts[i]){q.parts[i]=b;if(navigator.vibrate)navigator.vibrate(60)}dots();const got=Object.keys(q.parts).length;
+        if(got<q.n)S.textContent=`${got} / ${q.n} 枚 読めました。残りのQRへ`;
+        else{S.textContent='そろいました。入れています…';qrStop();
+          try{const d=await qrUnpack(Array.from({length:q.n},(_,i)=>q.parts[i+1]).join(''));if(d.kind!=='karte-keika'||!Array.isArray(d.eps))throw new Error('中身がカルテではありません');
+            const gap=d.prev&&KE&&KE.range&&KE.range[1]<d.prev?KE.range[1]:(d.prev&&!KE?'なし':null);
+            location.hash='';await keImport(d);
+            if(gap)setTimeout(()=>toast(`注意：スマホのカルテは${gap==='なし'?'空でした':ymd(gap)+'まで'}。${ymd(d.prev)}の分が抜けているかも。jsonで入れ直すと確実です`),2700)}
+          catch(e){S.textContent='入れられませんでした：'+(e.message||e)}return}}}
+    setTimeout(tick,120)};
+  tick()}
+
+function route(){const h=decodeURIComponent(location.hash.slice(1));close();if(h!=='qr')qrStop();
+  if(h==='data')dataView();else if(h==='sx'||h.startsWith('sx/'))sxView(h.slice(3));else if(h==='tx')txView();else if(h==='qr')qrView();else if(h.startsWith('c-'))cowView(h.slice(2));else home();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 /* 牛舎マップの台帳タブなど、同じスマホのほかの画面で記録が書きかわったら読み直す（古い中身で上書きしないため） */
 var lastRaw=localStorage.getItem(K);function reloadIfChanged(){const r=localStorage.getItem(K);if(r===lastRaw)return;lastRaw=r;load();if(!sheet.classList.contains('open'))route()}
