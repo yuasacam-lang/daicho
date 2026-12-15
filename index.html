@@ -430,11 +430,11 @@ function qrLib(){return window.jsQR?Promise.resolve():new Promise((ok,ng)=>{cons
 async function qrUnpack(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
   const st=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));return JSON.parse(await new Response(st).text())}
 async function qrView(){fab.hidden=true;cur=null;qrStop();
-  app.innerHTML=`<h2>📷 QRで更新</h2><div class="card"><p class="small" style="margin-top:0">パソコンの画面に出したQRにカメラを向けます。QRが何枚あっても、順番はばらばらで大丈夫です。そろうと自動で入ります。</p>
+  app.innerHTML=`<h2>📷 QRで更新</h2><div class="card"><p class="small" style="margin-top:0">パソコンの画面に出したQRにカメラを向けます。パソコンでは「QRを出すページ」を開くと、QRが1枚ずつ大きく切りかわります。順番はばらばらで大丈夫です。そろうと自動で入ります。</p>
    <video id="qv" playsinline muted style="width:100%;max-height:55vh;object-fit:cover;border-radius:12px;background:#000"></video>
    <p id="qs" style="font-weight:700;font-size:20px;margin:10px 0 4px">カメラを準備しています…</p><div id="qd" style="display:flex;gap:6px;flex-wrap:wrap"></div>
    <div class="btns" style="margin-top:12px"><a class="btn" href="#data" style="text-decoration:none">やめる</a></div>
-   <p class="small">読めないとき：QRを画面いっぱいに大きく出す・画面の明るさを上げる・少し離す。カメラの許可を聞かれたら「許可」。</p></div>`;
+   <p class="small">読めないとき：スマホを画面から20〜30cm離してQRが枠の真ん中に大きく入るように・画面の明るさを上げる・ピントが合うまで少し待つ。カメラの許可を聞かれたら「許可」。</p></div>`;
   const S=document.getElementById('qs'),Dv=document.getElementById('qd'),V=document.getElementById('qv');
   if(!('DecompressionStream'in window)){S.textContent='このスマホのブラウザは古くて読めません。今までどおり json ファイルで入れてください。';return}
   const q=QR={on:true,id:null,n:0,parts:{}};
@@ -442,11 +442,15 @@ async function qrView(){fab.hidden=true;cur=null;qrStop();
   catch(e){S.textContent='カメラを使えません：'+(e.message||e);return}
   if(QR!==q){q.stream.getTracks().forEach(t=>t.stop());return}
   V.srcObject=q.stream;await V.play().catch(()=>{});S.textContent='QRにカメラを向けてください';
+  let BD=null;try{if('BarcodeDetector'in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))BD=new BarcodeDetector({formats:['qr_code']})}catch(e){}
   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
   const dots=()=>{Dv.innerHTML=Array.from({length:q.n},(_,i)=>`<span class="chip" style="min-width:auto;${q.parts[i+1]?'background:var(--acc);color:#fff':''}">${i+1}${q.parts[i+1]?' ✓':''}</span>`).join('')};
   const tick=async()=>{if(!q.on||QR!==q||location.hash!=='#qr'||!document.getElementById('qv')){if(QR===q)qrStop();else q.stream.getTracks().forEach(t=>t.stop());return}
-    if(V.readyState>=2&&V.videoWidth){const k=Math.min(1,800/Math.max(V.videoWidth,V.videoHeight));cv.width=V.videoWidth*k|0;cv.height=V.videoHeight*k|0;cx.drawImage(V,0,0,cv.width,cv.height);
-      const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+    if(V.readyState>=2&&V.videoWidth){let r=null;q.f=(q.f||0)+1;
+      if(BD){try{const c=await BD.detect(V);if(c[0])r={data:c[0].rawValue}}catch(e){}}
+      if(!r){/* 真ん中を大きく切り出す回と、全体を見る回を交互に */const vw=V.videoWidth,vh=V.videoHeight,cs=q.f%2?Math.min(vw,vh)*0.7:Math.max(vw,vh),sx=(vw-Math.min(cs,vw))/2,sy=(vh-Math.min(cs,vh))/2,sw=Math.min(cs,vw),sh=Math.min(cs,vh);
+        const k=Math.min(1,1000/Math.max(sw,sh));cv.width=sw*k|0;cv.height=sh*k|0;cx.drawImage(V,sx,sy,sw,sh,0,0,cv.width,cv.height);
+        r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'})}
       const m=r&&/^GSK1:(\w+):(\d+):(\d+):([A-Za-z0-9+/=]+)$/.exec(r.data.trim());
       if(r&&!m)S.textContent='これは牛舎カルテ用のQRではありません';
       if(m){const[,id,i,n,b]=m;if(q.id&&q.id!==id){S.textContent='別の日のQRが混ざりました。最初からやり直します';q.parts={}}
